@@ -1,37 +1,41 @@
 use clap::Parser;
 
-#[derive(Parser, Debug)]
+#[derive(Parser, Debug, Clone)]
 #[command(
     author,
     version,
     about = "Securely overwrite files to prevent data recovery"
 )]
-pub struct Cli {
+pub(crate) struct Cli {
     /// Files to shred
     #[arg(required = true)]
-    pub files: Vec<String>,
+    pub(crate) files: Vec<String>,
 
     /// Overwrite N times instead of the default (3)
     #[arg(short = 'n', long, default_value_t = 3)]
-    pub iterations: u32,
+    pub(crate) iterations: u32,
 
     /// Add a final overwrite with zeros to hide shredding
     #[arg(short = 'z', long)]
-    pub zero: bool,
+    pub(crate) zero: bool,
 
     /// Truncate and remove file after overwriting
     #[arg(short = 'u', long)]
-    pub remove: bool,
+    pub(crate) remove: bool,
 
     /// Shred directories recursively
     #[arg(short = 'r', long)]
-    pub recursive: bool,
+    pub(crate) recursive: bool,
 
     /// Change permissions to allow writing if necessary
     #[arg(short = 'f', long)]
-    pub force: bool,
+    pub(crate) force: bool,
 
     /// Show progress
     #[arg(short = 'v', long)]
-    pub verbose: bool,
+    pub(crate) verbose: bool,
+
+    /// Maximum number of concurrent tasks (default: system CPU count)
+    #[arg(short = 'j', long)]
+    pub(crate) jobs: Option<usize>,
 }
