@@ -60,9 +60,6 @@ pub fn process_target(path: &Path, config: &Cli) -> std::io::Result<()> {
 
 /// The actual file overwriting logic
 fn process_file(path: &Path, config: &Cli) -> std::io::Result<()> {
-    let path = path.canonicalize()?;
-    let path = &path;
-
     if config.force {
         platform::remove_readonly(path)?;
     }
