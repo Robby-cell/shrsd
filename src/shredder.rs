@@ -60,6 +60,9 @@ pub fn process_target(path: &Path, config: &Cli) -> std::io::Result<()> {
 
 /// The actual file overwriting logic
 fn process_file(path: &Path, config: &Cli) -> std::io::Result<()> {
+    let path = path.canonicalize()?;
+    let path = &path;
+
     if config.force {
         platform::remove_readonly(path)?;
     }
@@ -86,7 +89,7 @@ fn process_file(path: &Path, config: &Cli) -> std::io::Result<()> {
             pb.set_position(0);
             pb.set_message(format!(
                 "shredding: {} (pass {}/{})",
-                path.file_name().unwrap().to_string_lossy(),
+                path.display(),
                 pass,
                 config.iterations
             ));
@@ -97,19 +100,13 @@ fn process_file(path: &Path, config: &Cli) -> std::io::Result<()> {
     if config.zero {
         if config.verbose {
             pb.set_position(0);
-            pb.set_message(format!(
-                "shredding: {} (pass zero)",
-                path.file_name().unwrap().to_string_lossy()
-            ));
+            pb.set_message(format!("shredding: {} (pass zero)", path.display()));
         }
         passes::write_zero_pass(&mut file, size, &pb)?;
     }
 
     if config.verbose {
-        pb.finish_with_message(format!(
-            "{} overwritten successfully.",
-            path.file_name().unwrap().to_string_lossy()
-        ));
+        pb.finish_with_message(format!("{} overwritten successfully.", path.display()));
     }
 
     drop(file);
