@@ -49,6 +49,7 @@ pub(crate) fn process_target(
                     entries.push(entry.path());
                 }
 
+                // Explicitly drop read_dir handle before task join loop
                 drop(read_dir);
 
                 let mut tasks = tokio::task::JoinSet::new();
@@ -69,30 +70,19 @@ pub(crate) fn process_target(
                 }
 
                 let mut dir_success = true;
-
-                loop {
-                    tokio::select! {
-                        _ = cancel_token.cancelled() => {
-                            tasks.shutdown().await;
+                while let Some(res) = tasks.join_next().await {
+                    match res {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => {
                             dir_success = false;
-                            break;
+                            if config.verbose {
+                                mp.suspend(|| eprintln!("shred error: {}", e));
+                            }
                         }
-                        res = tasks.join_next() => {
-                            match res {
-                                Some(Ok(Ok(()))) => {}
-                                Some(Ok(Err(e))) => {
-                                    dir_success = false;
-                                    if config.verbose {
-                                        mp.suspend(|| eprintln!("shred error: {}", e));
-                                    }
-                                }
-                                Some(Err(e)) => {
-                                    dir_success = false;
-                                    if config.verbose {
-                                        mp.suspend(|| eprintln!("shred task failed: {}", e));
-                                    }
-                                }
-                                None => break,
+                        Err(e) => {
+                            dir_success = false;
+                            if config.verbose {
+                                mp.suspend(|| eprintln!("shred task failed: {}", e));
                             }
                         }
                     }
@@ -138,18 +128,11 @@ async fn process_file(
     semaphore: &Semaphore,
     cancel_token: &CancellationToken,
 ) -> io::Result<()> {
-    // Select on cancellation while waiting for semaphore permit
-    let _permit = tokio::select! {
-        _ = cancel_token.cancelled() => {
-            return Err(io::Error::new(
-                io::ErrorKind::Interrupted,
-                "Operation cancelled",
-            ));
-        }
-        permit = semaphore.acquire() => {
-            permit.map_err(|_| io::Error::new(io::ErrorKind::Interrupted, "Semaphore closed"))?
-        }
-    };
+    // Limit concurrency via semaphore permit
+    let _permit = semaphore
+        .acquire()
+        .await
+        .map_err(|_| io::Error::new(io::ErrorKind::Interrupted, "Semaphore closed"))?;
 
     if cancel_token.is_cancelled() {
         return Err(io::Error::new(
